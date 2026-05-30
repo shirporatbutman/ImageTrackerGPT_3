@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>ImageTracker</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap');
+:root{
+  --bg1:#eef8fb;--bg2:#f5fbf2;--card:rgba(255,255,255,.96);
+  --text:#172238;--muted:#65758b;--aqua:#23a9cf;--terra:#67ad55;
+  --accent:#2d7ff9;--border:rgba(23,34,56,.12);--track:#dce4ef;--danger:#d92d20;
+}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;min-height:100%;font-family:"Rubik",sans-serif;
+  background:radial-gradient(circle at top left,rgba(35,169,207,.22) 0,transparent 34%),
+             radial-gradient(circle at bottom right,rgba(103,173,85,.22) 0,transparent 36%),
+             linear-gradient(135deg,var(--bg1),var(--bg2));
+  color:var(--text)}
+#task{width:100vw;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;touch-action:manipulation}
+.card{width:min(920px,96vw);height:min(94vh,920px);background:var(--card);border-radius:30px;
+  border:1px solid rgba(255,255,255,.75);box-shadow:0 24px 70px rgba(31,45,61,.14);
+  padding:clamp(22px,4vw,44px);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.card::before{content:"";position:absolute;inset:0 0 auto 0;height:7px;
+  background:linear-gradient(90deg,var(--aqua),var(--terra))}
+.card::after{content:"";position:absolute;bottom:62px;left:0;right:0;height:28px;
+  background:linear-gradient(to bottom,transparent,rgba(255,255,255,.85));
+  pointer-events:none;z-index:0}
+.screen{display:none;flex:1;min-height:0;animation:fadeIn .22s ease;
+  overflow-y:auto;overflow-x:hidden;padding:8px 8px 14px;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.screen-wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.screen.active{display:flex;flex-direction:column;justify-content:flex-start}
+.center-screen{justify-content:flex-start!important;padding-top:0}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── SVG Logo ── */
+.it-logo{display:flex;flex-direction:column;align-items:center;gap:4px}
+.it-logo .wordmark{font-size:clamp(38px,6vw,64px);font-weight:800;letter-spacing:-.045em;
+  color:#10192b;direction:ltr}
+.it-logo .wordmark .w-image{color:var(--aqua)}
+.it-logo .wordmark .w-tracker{color:var(--terra)}
+.it-logo .tagline{letter-spacing:.22em;color:var(--muted);font-weight:500;font-size:13px;
+  direction:ltr;margin-bottom:4px}
+.it-logo.aqua-logo .wordmark .w-image,.it-logo.aqua-logo .wordmark .w-tracker{color:var(--aqua)}
+.it-logo.aqua-logo svg path,.it-logo.aqua-logo svg circle{stroke:var(--aqua)}
+.it-logo.terra-logo .wordmark .w-image,.it-logo.terra-logo .wordmark .w-tracker{color:var(--terra)}
+.it-logo.terra-logo svg path,.it-logo.terra-logo svg circle{stroke:var(--terra)}
+
+/* ── Intro screens ── */
+.intro-card{background:rgba(255,255,255,.72);border:1px solid var(--border);border-radius:24px;
+  padding:22px 28px;max-width:680px;margin:0 auto;width:100%}
+.intro-step{display:flex;align-items:flex-start;gap:14px;padding:14px 18px;border-radius:18px;
+  margin-bottom:10px;direction:rtl;text-align:right}
+.intro-step:last-child{margin-bottom:0}
+.intro-step.step-initial{background:rgba(108,80,220,.08);border:1px solid rgba(108,80,220,.18)}
+.intro-step.step-aqua{background:rgba(35,169,207,.08);border:1px solid rgba(35,169,207,.2)}
+.intro-step.step-terra{background:rgba(103,173,85,.08);border:1px solid rgba(103,173,85,.22)}
+.step-num{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-weight:800;font-size:16px;flex-shrink:0;color:white}
+.step-initial .step-num{background:linear-gradient(135deg,#7c55e0,#5b3dbf)}
+.step-aqua .step-num{background:linear-gradient(135deg,#1bb1d6,var(--aqua))}
+.step-terra .step-num{background:linear-gradient(135deg,#73bd5c,var(--terra))}
+.step-text strong{display:block;font-weight:700;font-size:16px;margin-bottom:3px}
+.step-initial .step-text strong{color:#5b3dbf}
+.step-aqua .step-text strong{color:#138fb9}
+.step-terra .step-text strong{color:#4a9038}
+.step-text span{font-size:15px;color:var(--muted);line-height:1.55}
+.sys-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.sys-card{border-radius:18px;padding:16px;text-align:center}
+.sys-card.sc-aqua{background:rgba(35,169,207,.1);border:1.5px solid rgba(35,169,207,.3)}
+.sys-card.sc-terra{background:rgba(103,173,85,.1);border:1.5px solid rgba(103,173,85,.3)}
+.sc-label{font-size:11px;font-weight:700;letter-spacing:.12em;margin-bottom:6px;text-transform:uppercase}
+.sc-aqua .sc-label{color:#138fb9}.sc-terra .sc-label{color:#4a9038}
+.sc-title{font-size:20px;font-weight:800;margin-bottom:4px}
+.sc-aqua .sc-title{color:#138fb9}.sc-terra .sc-title{color:#4a9038}
+.intro-note{text-align:center;font-size:14px;color:var(--muted);margin-top:14px;padding:10px 18px;
+  background:rgba(255,255,255,.6);border-radius:12px;font-weight:500}
+.scroll-notice{font-size:clamp(18px,2.2vw,23px);line-height:1.75;text-align:center;color:#1b3654;background:rgba(35,169,207,.10);border:1.5px solid rgba(35,169,207,.25);font-weight:500}
+.scroll-notice strong{display:block;font-size:clamp(20px,2.5vw,26px);margin-bottom:6px;color:#102a43}
+
+/* ── Rating screens ── */
+h2{font-size:clamp(26px,3.2vw,36px);line-height:1.35;margin:0 0 14px;text-align:center;
+  color:#10192b;font-weight:700;letter-spacing:-.02em}
+.text{font-size:clamp(18px,2.1vw,22px);line-height:1.7;text-align:center;color:#283852;
+  margin:0 auto 18px;max-width:740px;font-weight:400}
+.scale-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:14px;
+  margin:2px 162px 8px 92px;direction:rtl;font-weight:500}
+.trait-list{display:grid;gap:10px;margin-top:8px;padding-bottom:8px}
+.trait-row{display:grid;grid-template-columns:145px 1fr 76px;gap:16px;align-items:center;
+  border:1px solid var(--border);background:rgba(255,255,255,.84);border-radius:20px;
+  padding:10px 18px;box-shadow:0 8px 22px rgba(20,32,51,.045)}
+.trait-name{font-size:19px;font-weight:600;color:#243447;text-align:center;
+  letter-spacing:-.015em;line-height:1.35}
+.trait-row.error{border-color:rgba(217,45,32,.75);background:rgba(217,45,32,.055)}
+.trait-row.error .trait-name{color:#b42318}
+.trait-row.error .num{border-color:rgba(217,45,32,.75);color:#b42318;background:#fff7f7}
+.slider-wrap{display:flex;flex-direction:column;gap:2px}
+.slider-ends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding:3px 10px 0;direction:rtl}
+.slider-ends span{display:flex;flex-direction:column;gap:1px}
+.slider-ends span:first-child{align-items:flex-end;text-align:right}
+.slider-ends span:last-child{align-items:flex-start;text-align:left}
+.slider-ends .sn{font-size:13px;font-weight:700;color:#243447}
+.slider-ends .sl{font-size:10px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:8px;
+  background:#dce4ef;border-radius:999px;outline:none;cursor:pointer;direction:rtl}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
+  width:20px;height:20px;border-radius:50%;background:#b0bece;
+  border:3px solid white;box-shadow:0 2px 6px rgba(20,32,51,.2);cursor:pointer;transition:.15s}
+input[type=range].touched::-webkit-slider-thumb{
+  background:var(--fill-color,var(--accent));transform:scale(1.1)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;
+  background:#b0bece;border:3px solid white}
+input[type=range].touched::-moz-range-thumb{background:var(--fill-color,var(--accent))}
+input[type=range]{touch-action:pan-x}
+.update-screen[data-system="aqua"]{--fill-color:var(--aqua)}
+.update-screen[data-system="terra"]{--fill-color:var(--terra)}
+.num{width:72px;text-align:center;font-weight:500;font-size:16px;background:#f8fafc;
+  border:1px solid rgba(20,32,51,.14);border-radius:14px;padding:8px 4px;color:#1b2942;
+  direction:ltr;box-shadow:inset 0 1px 2px rgba(20,32,51,.04)}
+.num:focus{outline:2px solid rgba(45,127,249,.25);background:white}
+
+/* ── Feedback screens ── */
+.feedback-card,.transition-card{border:1px solid var(--border);border-radius:28px;
+  background:rgba(255,255,255,.84);padding:24px;max-width:760px;margin:0 auto 10px;
+  box-shadow:0 12px 32px rgba(20,32,51,.06)}
+.transition-card{padding:34px 28px;text-align:center}
+.sys-badge{display:inline-flex;align-items:center;gap:8px;padding:5px 16px;border-radius:999px;margin-bottom:6px;
+  font-weight:700;font-size:15px;letter-spacing:.02em;margin:0 auto 10px;direction:ltr}
+.sys-badge.aqua{background:rgba(35,169,207,.12);color:#138fb9}
+.sys-badge.terra{background:rgba(103,173,85,.12);color:#4a9038}
+.sys-badge::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.big-word{text-align:center;font-size:clamp(42px,7vw,68px);font-weight:800;margin:8px 0 20px;
+  color:#10192b;line-height:1.08;letter-spacing:-.025em}
+.bar-section{margin:12px 0 18px}.bar-title{text-align:center;font-weight:500;margin-bottom:8px;
+  color:#283852}
+.bar-track{position:relative;height:16px;background:var(--track);border-radius:999px;
+  overflow:hidden;direction:ltr}
+.bar-fill{position:absolute;left:0;top:0;height:100%;border-radius:999px;background:var(--accent)}
+.bar-fill.aqua-fill{background:var(--aqua)}.bar-fill.terra-fill{background:var(--terra)}
+.bar-value{text-align:center;font-size:20px;font-weight:600;margin-top:6px;
+  direction:ltr;color:#142033}
+.feedback-q{text-align:center;font-size:18px;font-weight:500;margin-top:16px;
+  color:#1c2a44;line-height:1.5}
+.options{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px;direction:rtl}
+.opt input{position:absolute;opacity:0;pointer-events:none}
+.opt span{min-height:54px;display:flex;align-items:center;justify-content:center;
+  text-align:center;padding:9px 10px;border-radius:16px;border:1px solid rgba(20,32,51,.12);
+  background:#f8fafc;color:#1c2a44;font-size:14px;font-weight:500;cursor:pointer;
+  transition:.12s ease;box-shadow:0 6px 16px rgba(20,32,51,.035)}
+.opt input:checked+span{background:#142033;color:white;transform:translateY(-1px);
+  box-shadow:0 8px 22px rgba(20,32,51,.16)}
+
+/* ── Analysis / Loading screens ── */
+.analysis-wrap{display:flex;flex-direction:column;align-items:center;
+  justify-content:center;text-align:center;padding:20px 0;min-height:300px}
+.analysis-title{font-size:22px;font-weight:700;color:#10192b;margin:14px 0 4px}
+.analysis-sub{font-size:14px;color:var(--muted);margin-bottom:26px}
+.analysis-bar-track{width:280px;height:10px;background:#dce4ef;border-radius:999px;
+  overflow:hidden;margin-bottom:14px}
+.analysis-bar-fill{height:100%;width:0%;border-radius:999px;transition:width .5s ease}
+.aqua-fill-bar{background:linear-gradient(90deg,#1bb1d6,var(--aqua))}
+.terra-fill-bar{background:linear-gradient(90deg,#73bd5c,var(--terra))}
+.analysis-pct{font-size:26px;font-weight:800;color:#10192b;margin-bottom:18px;direction:ltr}
+.analysis-log{width:100%;max-width:400px;text-align:right;direction:rtl;font-size:13px;
+  color:var(--muted);line-height:2.1;min-height:100px}
+.log-line{opacity:0;transition:opacity .35s ease}
+.log-line.visible{opacity:1}
+.log-line.done{color:#4a9038;font-weight:500}
+.log-prefix{font-weight:700;direction:ltr;display:inline-block;margin-left:6px}
+.log-prefix.aq{color:var(--aqua)}.log-prefix.tr{color:var(--terra)}
+
+/* ── Nav + misc ── */
+.nav{display:flex;justify-content:space-between;align-items:center;margin-top:16px;
+  gap:16px;flex-shrink:0;direction:ltr}
+button{border:0;border-radius:999px;padding:14px 30px;font-size:18px;font-weight:600;
+  cursor:pointer;transition:.12s ease;font-family:inherit}
+button:hover{transform:translateY(-1px)}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.primary{background:#142033;color:white;box-shadow:0 8px 22px rgba(20,32,51,.18)}
+.secondary{background:#eef2f7;color:#1c2a44}
+.warning{color:#b42318;font-weight:600;margin-top:12px;display:none;
+  text-align:center;font-size:16px}
+@media(max-width:720px){
+  #task{padding:4px}
+  .card{border-radius:14px;padding:10px 10px;height:97vh;height:97dvh}
+  .screen{padding:2px 2px 8px}
+  /* headings */
+  h2{font-size:22px;margin-bottom:10px}
+  .text{font-size:17px;margin-bottom:12px}
+  /* trait list scrollable on mobile */
+  .trait-list{max-height:calc(100vh - 280px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+  /* trait rows */
+  .trait-row{grid-template-columns:1fr;gap:3px;padding:7px 8px;border-radius:12px}
+  .trait-name{font-size:19px;font-weight:600;text-align:right;margin-bottom:3px}
+  .slider-wrap{width:100%}
+  .slabel{font-size:10px}
+  .num{width:100%;font-size:17px;padding:8px;border-radius:10px;margin-top:4px;text-align:center;font-weight:500}
+  /* scale labels */
+  .scale-labels{margin:1px 0 4px;font-size:11px}
+  /* feedback */
+  .feedback-card{padding:8px 8px;border-radius:14px}
+  .big-word{font-size:26px;margin:2px 0 7px}
+  .bar-section{margin:4px 0 6px}
+  .bar-track{height:10px}
+  .bar-value{font-size:13px;margin-top:3px}
+  .feedback-q{font-size:15px;margin-top:10px;line-height:1.5}
+  .options{grid-template-columns:1fr;gap:3px;margin-top:8px}
+  .opt span{min-height:38px;font-size:15px;padding:7px 10px;border-radius:10px}
+  /* system badge */
+  .sys-badge{font-size:12px;padding:3px 10px;margin-bottom:6px}
+  /* nav */
+  .nav{margin-top:8px;gap:8px;padding-top:8px}
+  button{font-size:14px;padding:10px 18px}
+  /* intro */
+  .sys-cards{grid-template-columns:1fr;gap:8px}
+  .intro-card{padding:10px 12px}
+  .intro-step{padding:8px 10px;gap:8px}
+  .step-text strong{font-size:14px}
+  .step-text span{font-size:13px}
+  .intro-note{font-size:13px;padding:7px 12px;margin-top:8px}
+  /* logo */
+  .it-logo .wordmark{font-size:clamp(26px,8vw,38px)}
+  /* instruction */
+  .rating-instruction{font-size:15px;margin-bottom:6px;line-height:1.45}
+}
+@media(max-width:400px){
+  .card{padding:8px 8px}
+  .trait-row{padding:5px 7px}
+  .trait-name{font-size:16px}
+  .options{gap:2px}
+  .opt span{min-height:28px;font-size:11px}
+  .big-word{font-size:22px}
+  .feedback-q{font-size:11px}
+  button{font-size:13px;padding:9px 14px}
+}
+@media(max-width:720px){
+  .update-screen svg:first-child,.feedback-card svg:first-child{width:32px!important;height:27px!important}
+  .update-screen .sys-badge,.feedback-card .sys-badge{font-size:11px;padding:2px 8px;margin-bottom:4px}
+  .update-screen h2{font-size:15px;margin-bottom:4px}
+}
+@media(max-height:700px) and (max-width:720px){
+  .card{padding:6px 8px}
+  .feedback-card{padding:6px 8px}
+  .big-word{font-size:22px;margin:2px 0 5px}
+  .bar-section{margin:3px 0 5px}
+  .options{gap:2px}
+  .opt span{min-height:26px;font-size:11px}
+  h2{font-size:15px;margin-bottom:5px}
+  button{font-size:13px;padding:8px 14px}
+}
+@media(max-height:760px){
+  .card{padding:14px 20px;height:94vh}.screen{padding-bottom:10px}
+  .trait-row{padding:7px 14px}.trait-list{gap:7px}.big-word{font-size:44px;margin-bottom:8px}
+  .bar-section{margin:8px 0 12px}.opt span{min-height:44px;font-size:13px}.nav{margin-top:12px}}
+</style>
+</head>
+<body>
+<div id="task"><div class="card">
+
+<!-- ═══ SCREEN 1: Brand intro ═══ -->
+<section class="screen active center-screen" data-screen="1">
+  <div class="it-logo" id="main-logo">
+    <svg width="80" height="67" viewBox="0 0 80 67" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="g1" x1="0" y1="0" x2="80" y2="67" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#42e695"/>
+          <stop offset="50%" stop-color="#23a9cf"/>
+          <stop offset="100%" stop-color="#67ad55"/>
+        </linearGradient>
+      </defs>
+      <circle cx="40" cy="10" r="8" stroke="url(#g1)" stroke-width="2.5" fill="none"/>
+      <path d="M24 28 C24 17 56 17 56 28" stroke="url(#g1)" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <path d="M7 50 C7 38 22 38 40 50 C58 62 73 62 73 50 C73 38 58 38 40 50 C22 62 7 62 7 50 Z" stroke="url(#g1)" stroke-width="2.5" fill="none"/>
+    </svg>
+    <div class="wordmark"><span class="w-image">Image</span><span class="w-tracker">Tracker</span></div>
+    <div class="tagline">AI PERCEPTION SYSTEM</div>
+  </div>
+  <div class="text" style="margin-top:22px">להבין כיצד אחרים תופסים אותנו — זה לא תמיד פשוט.<br>לכן הצוות שלנו פיתח את ImageTracker.</div>
+</section>
+
+<!-- ═══ SCREEN 2: What is ImageTracker ═══ -->
+<section class="screen center-screen" data-screen="2">
+  <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:14px">
+    <svg width="52" height="44" viewBox="0 0 80 67" fill="none"><defs><linearGradient id="g_s2" x1="0" y1="0" x2="80" y2="67" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#42e695"/><stop offset="50%" stop-color="#23a9cf"/><stop offset="100%" stop-color="#67ad55"/></linearGradient></defs><circle cx="40" cy="10" r="8" stroke="url(#g_s2)" stroke-width="2.5" fill="none"/><path d="M24 28 C24 17 56 17 56 28" stroke="url(#g_s2)" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M7 50 C7 38 22 38 40 50 C58 62 73 62 73 50 C73 38 58 38 40 50 C22 62 7 62 7 50 Z" stroke="url(#g_s2)" stroke-width="2.5" fill="none"/></svg>
+  </div>
+  <h2>מה זה ImageTracker?</h2>
+  <div class="text">מערכת מבוססת <strong>בינה מלאכותית</strong> שמנתחת דפוסי תגובה ומספקת תובנות על האופן שבו אדם עשוי <strong>להיתפס בעיני אחרים</strong>.</div>
+  <div class="intro-card">
+    <div style="font-size:14px;color:#283852;line-height:1.75;direction:rtl;text-align:right">
+      <p style="margin:0 0 10px">⚙️ ImageTracker מנתחת שני מקורות מידע: האירוע שתיארת, והאופן שבו תדרג/י את עצמך על פני תכונות שונות — כדי לבנות תמונה של כיצד אחרים עשויים לתפוס אותך.</p>
+      <p style="margin:0">📊 האלגוריתם משווה את הדפוסים שלך למאגר רחב של פרופילים ומזהה לאיזה סוג תפיסה חברתית את/ה הכי קרוב/ה — כך מתקבלת ההערכה של ImageTracker.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ SCREEN 3: Two systems ═══ -->
+<section class="screen center-screen" data-screen="3">
+  <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:14px">
+    <svg width="52" height="44" viewBox="0 0 80 67" fill="none"><defs><linearGradient id="g_s3" x1="0" y1="0" x2="80" y2="67" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#42e695"/><stop offset="50%" stop-color="#23a9cf"/><stop offset="100%" stop-color="#67ad55"/></linearGradient></defs><circle cx="40" cy="10" r="8" stroke="url(#g_s3)" stroke-width="2.5" fill="none"/><path d="M24 28 C24 17 56 17 56 28" stroke="url(#g_s3)" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M7 50 C7 38 22 38 40 50 C58 62 73 62 73 50 C73 38 58 38 40 50 C22 62 7 62 7 50 Z" stroke="url(#g_s3)" stroke-width="2.5" fill="none"/></svg>
+  </div>
+  <h2>שתי מערכות ניתוח עצמאיות</h2>
+  <div class="text" style="font-size:clamp(16px,1.8vw,18px)">המערכת מורכבת משני מנועי ניתוח נפרדים.<br>כל אחד פועל על בסיס מאגר נתונים שונה ומספק הערכה משלו.</div>
+  <div class="sys-cards">
+    <div class="sys-card sc-aqua">
+      <svg width="44" height="37" viewBox="0 0 80 67" fill="none" style="display:block;margin:0 auto 8px"><defs><linearGradient id="ga" x1="0" y1="0" x2="80" y2="67" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#1bb1d6"/><stop offset="100%" stop-color="#23a9cf"/></linearGradient></defs><circle cx="40" cy="10" r="8" stroke="url(#ga)" stroke-width="2.5" fill="none"/><path d="M24 28 C24 17 56 17 56 28" stroke="url(#ga)" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M7 50 C7 38 22 38 40 50 C58 62 73 62 73 50 C73 38 58 38 40 50 C22 62 7 62 7 50 Z" stroke="url(#ga)" stroke-width="2.5" fill="none"/></svg>
+      <div class="sc-label">שלב ראשון</div>
+      <div class="sc-title">Aqua</div>
+    </div>
+    <div class="sys-card sc-terra">
+      <svg width="44" height="37" viewBox="0 0 80 67" fill="none" style="display:block;margin:0 auto 8px"><defs><linearGradient id="gt" x1="0" y1="0" x2="80" y2="67" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#73bd5c"/><stop offset="100%" stop-color="#67ad55"/></linearGradient></defs><circle cx="40" cy="10" r="8" stroke="url(#gt)" stroke-width="2.5" fill="none"/><path d="M24 28 C24 17 56 17 56 28" stroke="url(#gt)" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M7 50 C7 38 22 38 40 50 C58 62 73 62 73 50 C73 38 58 38 40 50 C22 62 7 62 7 50 Z" stroke="url(#gt)" stroke-width="2.5" fill="none"/></svg>
+      <div class="sc-label">שלב שני</div>
+      <div class="sc-title">Terra</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ SCREEN 4: How it works ═══ -->
+<section class="screen center-screen" data-screen="4">
+  <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:14px">
+    <svg width="52" height="44" viewBox="0 0 80 67" fill="none"><defs><linearGradient id="g_s4" x1="0" y1="0" x2="80" y2="67" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#42e695"/><stop offset="50%" stop-color="#23a9cf"/><stop offset="100%" stop-color="#67ad55"/></linearGradient></defs><circle cx="40" cy="10" r="8" stroke="url(#g_s4)" stroke-width="2.5" fill="none"/><path d="M24 28 C24 17 56 17 56 28" stroke="url(#g_s4)" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M7 50 C7 38 22 38 40 50 C58 62 73 62 73 50 C73 38 58 38 40 50 C22 62 7 62 7 50 Z" stroke="url(#g_s4)" stroke-width="2.5" fill="none"/></svg>
+  </div>
+  <h2>איך זה עובד?</h2>
+  <div class="intro-card" style="padding:18px 22px">
+    <div class="intro-step step-initial">
+      <div class="step-num">1</div>
+      <div class="step-text"><strong>דירוג ראשוני</strong><span>תדרג/י כיצד לדעתך אנשים תופסים אותך במגוון תכונות אישיות וחברתיות</span></div>
+    </div>
+    <div class="intro-step step-aqua">
+      <div class="step-num">2</div>
+      <div class="step-text"><strong>הערכת Aqua</strong><span>מערכת Aqua תנתח את תשובותיך ותציג הערכה לכל תכונה</span></div>
+    </div>
+    <div class="intro-step step-terra">
+      <div class="step-num">3</div>
+      <div class="step-text"><strong>דירוג שני + הערכת Terra</strong><span>תדרג/י שוב, ואז Terra תציג ניתוח עצמאי משלה</span></div>
+    </div>
+  </div>
+  <div class="intro-note">אין תשובות נכונות — פשוט ענה/י באופן טבעי ואותנטי 😊</div>
+</section>
+
+<!-- ═══ SCREEN 5: Pre-rating instructions ═══ -->
+<section class="screen center-screen" data-screen="5">
+  <div class="it-logo" style="margin-bottom:16px">
+    <svg width="64" height="54" viewBox="0 0 80 67" fill="none"><defs><linearGradient id="g2" x1="0" y1="0" x2="80" y2="67" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#42e695"/><stop offset="50%" stop-color="#23a9cf"/><stop offset="100%" stop-color="#67ad55"/></linearGradient></defs><circle cx="40" cy="10" r="8" stroke="url(#g2)" stroke-width="2.5" fill="none"/><path d="M24 28 C24 17 56 17 56 28" stroke="url(#g2)" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M7 50 C7 38 22 38 40 50 C58 62 73 62 73 50 C73 38 58 38 40 50 C22 62 7 62 7 50 Z" stroke="url(#g2)" stroke-width="2.5" fill="none"/></svg>
+    <div class="wordmark" style="font-size:clamp(28px,4vw,44px)"><span class="w-image">Image</span><span class="w-tracker">Tracker</span></div>
+  </div>
+  <h2 style="margin-bottom:12px">עכשיו מתחילים בדירוג</h2>
+  <div class="text">בעמודים הבאים יוצגו לך תכונות שונות. עבור כל תכונה, הזז/י את הסליידר כדי לדרג עד כמה לדעתך אנשים אחרים תופסים אותך כך.</div>
+  <div class="intro-card scroll-notice">
+    <strong>חשוב לשים לב:</strong> בכל עמוד מופיעות 7 תכונות, וייתכן שחלקן נמצאות בהמשך המסך. יש לגלול עד למטה ולדרג את כולן לפני המעבר לעמוד הבא.
+  </div>
+</section>
+
+<!-- ═══ SCREENS 6–7: Initial ratings ═══ -->
+<section class="screen" data-screen="6">
+  <h2>כיצד לדעתך את/ה נתפס/ת בעיני אחרים?</h2>
+  <div class="rating-instruction" style="text-align:center;font-size:16px;color:var(--muted);margin-bottom:6px;font-weight:500">יש לגלול עד למטה ולדרג את כל 7 התכונות המופיעות בעמוד זה לפני שממשיכים.</div>
+  <div class="scale-labels" style="direction:rtl"><span>0 = כלל לא</span><span>100 = במידה רבה מאוד</span></div>
+  <div id="initial-list-1" class="trait-list"></div>
+  <div class="warning">יש לענות לפני המעבר</div>
+</section>
+<section class="screen" data-screen="7">
+  <h2>כיצד לדעתך את/ה נתפס/ת בעיני אחרים?</h2>
+  <div class="rating-instruction" style="text-align:center;font-size:16px;color:var(--muted);margin-bottom:6px;font-weight:500">יש לגלול עד למטה ולדרג את כל 7 התכונות המופיעות בעמוד זה לפני שממשיכים.</div>
+  <div class="scale-labels" style="direction:rtl"><span>0 = כלל לא</span><span>100 = במידה רבה מאוד</span></div>
+  <div id="initial-list-2" class="trait-list"></div>
+  <div class="warning">יש לענות לפני המעבר</div>
+</section>
+
+<!-- ═══ SCREEN 8: Saved ═══ -->
+<section class="screen center-screen" data-screen="8">
+  <h2>התגובות נשמרו</h2>
+  <div class="text">כעת נעבור להערכות של ImageTracker.</div>
+</section>
+
+<div id="dynamic"></div>
+<section class="screen center-screen" id="final-screen">
+  <svg width="56" height="56" viewBox="0 0 56 56" fill="none" style="margin:0 auto 16px;display:block">
+    <circle cx="28" cy="28" r="27" stroke="#67ad55" stroke-width="1.5"/>
+    <path d="M16 28l8 8 16-16" stroke="#67ad55" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <h2>תודה!</h2>
+  <div class="text">התגובות נשמרו בהצלחה. ניתן להמשיך לשלב הבא.</div>
+</section>
+
+<div class="nav">
+  <button type="button" id="nextBtn" class="primary">המשך</button>
+  <button type="button" id="backBtn" class="secondary">חזרה</button>
+</div>
+</div></div>
+
+<script>
+(function(){
+const traits=[
+  {id:"smart",he:"חכם/ה",domain:"agency"},{id:"successful",he:"מצליח/ה",domain:"agency"},{id:"talented",he:"מוכשר/ת",domain:"agency"},
+  {id:"charismatic",he:"כריזמטי/ת",domain:"agency"},{id:"influential",he:"משפיע/ה",domain:"agency"},{id:"professional",he:"מקצועי/ת",domain:"agency"},
+  {id:"impressive",he:"מרשימ/ה",domain:"agency"},{id:"caring",he:"אכפתי/ת",domain:"communion"},{id:"supportive",he:"תומכ/ת",domain:"communion"},
+  {id:"considerate",he:"מתחשב/ת",domain:"communion"},{id:"patient",he:"סבלני/ת",domain:"communion"},{id:"sociable",he:"חברותי/ת",domain:"communion"},
+  {id:"loyal",he:"נאמן/ה",domain:"communion"},{id:"generous",he:"נדיב/ה",domain:"communion"}
+];
+const accOptions=[
+  {value:"very_negative",label:"שלילית מאוד"},{value:"somewhat_negative",label:"שלילית במידה מסוימת"},
+  {value:"accurate",label:"מדויקת"},{value:"somewhat_positive",label:"חיובית במידה מסוימת"},
+  {value:"very_positive",label:"חיובית מאוד"}
+];
+function shuffle(a){const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+function chunks(a,s){const o=[];for(let i=0;i<a.length;i+=s)o.push(a.slice(i,i+s));return o}
+function rint(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+function clamp(x){return Math.max(0,Math.min(100,Math.round(Number(x))))}
+function aquaScore(x){x=Number(x);return x>95?rint(95,100):clamp(x+rint(3,7))}
+function terraScore(x){x=Number(x);return x>80?rint(95,100):clamp(x+rint(16,20))}
+
+const pageSize=7, initialOrder=shuffle(traits), initialPages=chunks(initialOrder,pageSize);
+const systemOrder=shuffle([{key:"aqua",label:"Aqua"},{key:"terra",label:"Terra"}]);
+const feedbackOrder={aqua:shuffle(traits),terra:shuffle(traits)};
+const updateOrder={aqua:shuffle(traits),terra:shuffle(traits)};
+const updatePages={aqua:chunks(updateOrder.aqua,pageSize),terra:chunks(updateOrder.terra,pageSize)};
+const initial={},initialAnswered={},feedback={aqua:{},terra:{}},accuracy={aqua:{},terra:{}},update={aqua:{},terra:{}},updateAnswered={aqua:{},terra:{}};
+let current=1,total=9,built=false;
+const IT_START_MS=Date.now();
+const IT_START_ISO=new Date(IT_START_MS).toISOString();
+let IT_END_MS="";
+let IT_END_ISO="";
+const dynamic=document.getElementById("dynamic"),final=document.getElementById("final-screen");
+const nextBtn=document.getElementById("nextBtn"),backBtn=document.getElementById("backBtn");
+
+function screens(){return Array.from(document.querySelectorAll(".screen"))}
+function active(){return document.querySelector('.screen[data-screen="'+current+'"]')}
+function objStr(o){return traits.map(t=>t.id+"="+(o[t.id]??"")).join("|")}
+function ordStr(a){return a.map((t,i)=>(i+1)+":"+t.id).join("|")}
+
+function setED(name,val){
+  const v=String(val??"");
+
+  // 1) Send data to Qualtrics when the task runs inside an iframe
+  try{
+    if(window.parent && window.parent!==window){
+      window.parent.postMessage({
+        source:"ImageTracker",
+        type:"embeddedData",
+        name:name,
+        value:v
+      },"*");
+    }
+  }catch(e){}
+
+  // 2) Also support running directly inside Qualtrics, not only iframe
+  try{
+    if(window.Qualtrics && Qualtrics.SurveyEngine && Qualtrics.SurveyEngine.setEmbeddedData){
+      Qualtrics.SurveyEngine.setEmbeddedData(name,v);
+    }
+  }catch(e){}
+
+  // 3) Local hidden input backup
+  let inp=document.querySelector('input[name="'+name+'"]');
+  if(!inp){
+    inp=document.createElement("input");
+    inp.type="hidden";
+    inp.name=name;
+    document.body.appendChild(inp);
+  }
+  inp.value=v;
+}
+
+function taskSeconds(){
+  const end=IT_END_MS||Date.now();
+  return Math.round((end-IT_START_MS)/1000);
+}
+
+function saveWideData(){
+  setED("IT_StartTime",IT_START_ISO);
+  setED("IT_EndTime",IT_END_ISO);
+  setED("IT_DurationSeconds",String(taskSeconds()));
+  setED("IT_DurationMinutes",String(Math.round((taskSeconds()/60)*100)/100));
+  setED("IT_FirstTrait",initialOrder[0] ? initialOrder[0].id : "");
+  setED("IT_FirstTrait_HE",initialOrder[0] ? initialOrder[0].he : "");
+  setED("IT_FirstDomain",initialOrder[0] ? initialOrder[0].domain : "");
+
+  traits.forEach(function(t){
+    setED("IT_initial_"+t.id,initial[t.id]??"");
+    setED("IT_aqua_feedback_"+t.id,feedback.aqua[t.id]??"");
+    setED("IT_terra_feedback_"+t.id,feedback.terra[t.id]??"");
+    setED("IT_update_after_aqua_"+t.id,update.aqua[t.id]??"");
+    setED("IT_update_after_terra_"+t.id,update.terra[t.id]??"");
+    setED("IT_aqua_accuracy_"+t.id,accuracy.aqua[t.id]??"");
+    setED("IT_terra_accuracy_"+t.id,accuracy.terra[t.id]??"");
+  });
+}
+
+function save(){
+  setED("IT_Ratings",["initial:"+objStr(initial),"aqua_feedback:"+objStr(feedback.aqua),"aqua_accuracy:"+objStr(accuracy.aqua),"aqua_update:"+objStr(update.aqua),"terra_feedback:"+objStr(feedback.terra),"terra_accuracy:"+objStr(accuracy.terra),"terra_update:"+objStr(update.terra)].join(";"));
+  setED("IT_BlockOrder",systemOrder.map(s=>s.key).join("_then_"));
+  setED("IT_PresentationOrder",["initial:"+ordStr(initialOrder),"aqua_feedback:"+ordStr(feedbackOrder.aqua),"aqua_update:"+ordStr(updateOrder.aqua),"terra_feedback:"+ordStr(feedbackOrder.terra),"terra_update:"+ordStr(updateOrder.terra)].join(";"));
+  setED("IT_Completed",current===total?"1":"0");
+  saveWideData();
+}
+
+function buildRatingRows(container,order,obj,answered){
+  const el=typeof container==="string"?document.getElementById(container):container;
+  if(!el)return;
+  el.innerHTML="";
+  order.forEach(trait=>{
+    if(obj[trait.id]===undefined)obj[trait.id]="";
+    if(answered[trait.id]===undefined)answered[trait.id]=false;
+    const row=document.createElement("div");
+    row.className="trait-row";row.dataset.trait=trait.id;row.classList.remove("error");
+    row.innerHTML='<div class="trait-name">'+trait.he+'</div>'
+      +'<div class="slider-wrap">'
+      +'<input type="range" min="0" max="100" step="1" value="0" aria-label="'+trait.he+'">'
+      +'<div class="slider-ends">'
+      +'<div class="slabel slabel-right">כלל לא</div>'
+      +'<div class="slabel slabel-left">במידה רבה מאוד</div>'
+      +'</div>'
+      +'</div>'
+      +'<input class="num" type="number" inputmode="numeric" min="0" max="100" step="1" value="" placeholder="—">';
+    el.appendChild(row);
+    row.classList.remove("error");
+    const slider=row.querySelector('input[type="range"]'),num=row.querySelector(".num");
+    slider.style.background='#dce4ef';slider.value=0;
+    function setVal(raw){
+      if(raw==="")return;
+      const clean=clamp(String(raw).replace(/[^0-9]/g,""));
+      slider.value=clean;num.value=clean;slider.classList.add("touched");
+      row.classList.remove("error");
+      if(Number(clean)>0){
+        slider.style.background="linear-gradient(to left,var(--fill-color,var(--accent)) 0%,var(--fill-color,var(--accent)) "+clean+"%, #dce4ef "+clean+"%,#dce4ef 100%)";
+        slider.classList.add("touched");
+      } else {
+        slider.style.background="#dce4ef";
+        slider.classList.remove("touched");
+      }
+      obj[trait.id]=String(clean);answered[trait.id]=true;
+      const w=active()&&active().querySelector(".warning");if(w)w.style.display="none";
+      save();
+    }
+    function onSliderChange(){setVal(slider.value);}
+    slider.addEventListener("input",onSliderChange);
+    slider.addEventListener("change",onSliderChange);
+    slider.addEventListener("touchend",function(e){
+      e.stopPropagation();
+      setTimeout(onSliderChange,50);
+    });
+    slider.addEventListener("mouseup",onSliderChange);
+    num.addEventListener("input",function(){
+      if(num.value===""||num.value===null){obj[trait.id]="";answered[trait.id]=false;
+        slider.classList.remove("touched");save();return}
+      setVal(num.value);
+    });
+    num.addEventListener("blur",()=>{if(num.value!=="")setVal(num.value)});
+  });
+}
+
+function complete(order,answered){return order.every(t=>answered[t.id]===true)}
+
+function makeSVGLogo(color,w,h){
+  w=w||56;h=h||47;
+  var gid="svgG"+Math.random().toString(36).slice(2,6);
+  return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 80 67" fill="none" xmlns="http://www.w3.org/2000/svg">'
+    +'<circle cx="40" cy="10" r="8" stroke="'+color+'" stroke-width="2.5" fill="none"/>'
+    +'<path d="M24 28 C24 17 56 17 56 28" stroke="'+color+'" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+    +'<path d="M7 50 C7 38 22 38 40 50 C58 62 73 62 73 50 C73 38 58 38 40 50 C22 62 7 62 7 50 Z" stroke="'+color+'" stroke-width="2.5" fill="none"/>'
+    +'</svg>';
+}
+
+function makeSysBadge(sysKey,label){
+  return '<div class="sys-badge '+sysKey+'">ImageTracker '+label+'</div>';
+}
+
+// ── Analysis (loading) screens ──
+function buildAnalysisScreen(sysKey){
+  var isAqua=sysKey==="aqua";
+  var color=isAqua?"#23a9cf":"#67ad55";
+  var label=isAqua?"Aqua":"Terra";
+  var barClass=isAqua?"aqua-fill-bar":"terra-fill-bar";
+  var prefixClass=isAqua?"aq":"tr";
+  var logs=isAqua
+    ?["בודק דפוסי תגובה...","מנתח וקטור תפיסתי...","משווה למאגר 84,291 פרופילים...","מחשב מדדי דמיון...","מייצר פרופיל ImageTracker..."]
+    :["טוען מאגר נתונים שני...","מנתח דפוסי תגובה...","משווה ל-91,047 פרופילים...","מחשב מדדי דמיון עצמאיים...","מייצר פרופיל Terra..."];
+  var logHtml="";
+  for(var i=0;i<logs.length;i++){
+    logHtml+='<div class="log-line" id="ll-'+sysKey+'-'+i+'"><span class="log-prefix '+prefixClass+'">['+label+']</span> '+logs[i]+'</div>';
+  }
+  return '<div class="analysis-wrap" id="aw-'+sysKey+'">'
+    +makeSVGLogo(color,56,47)
+    +'<div class="analysis-title">ImageTracker '+label+'</div>'
+    +'<div class="analysis-sub">ניתוח והשוואה למאגר הנתונים</div>'
+    +'<div class="analysis-bar-track"><div class="analysis-bar-fill '+barClass+'" id="ab-'+sysKey+'" style="width:0%"></div></div>'
+    +'<div class="analysis-pct" id="ap-'+sysKey+'">0%</div>'
+    +'<div class="analysis-log">'+logHtml+'</div>'
+    +'</div>';
+}
+
+function startAnalysis(sysKey,onDone){
+  var bar=document.getElementById("ab-"+sysKey);
+  var pct=document.getElementById("ap-"+sysKey);
+  if(!bar){setTimeout(onDone,100);return;}
+  var steps=[{w:18,t:600,l:0},{w:36,t:700,l:1},{w:57,t:800,l:2},{w:76,t:650,l:3},{w:92,t:700,l:4},{w:100,t:400,l:-1}];
+  var i=0;
+  function step(){
+    if(i>=steps.length){if(pct)pct.textContent="100%";setTimeout(onDone,600);return;}
+    var s=steps[i];
+    if(bar)bar.style.width=s.w+"%";
+    if(pct)pct.textContent=s.w+"%";
+    if(s.l>=0){
+      var ll=document.getElementById("ll-"+sysKey+"-"+s.l);
+      if(ll)ll.classList.add("visible");
+      if(s.l>0){var prev=document.getElementById("ll-"+sysKey+"-"+(s.l-1));if(prev)prev.classList.add("done");}
+    }
+    i++;setTimeout(step,s.t);
+  }
+  setTimeout(step,100);
+}
+
+// ── Dynamic screen building ──
+function buildDynamic(){
+  if(built)return;
+  traits.forEach(t=>{feedback.aqua[t.id]=aquaScore(initial[t.id]);feedback.terra[t.id]=terraScore(initial[t.id]);});
+  dynamic.innerHTML="";let n=9;
+
+  systemOrder.forEach((system,idx)=>{
+    // Analysis screen before each system's feedback
+    var asc=document.createElement("section");
+    asc.className="screen center-screen";asc.dataset.screen=String(n++);
+    asc.innerHTML=buildAnalysisScreen(system.key);
+    dynamic.appendChild(asc);
+
+    // Feedback screens
+    feedbackOrder[system.key].forEach(trait=>dynamic.appendChild(createFeedbackScreen(n++,system,trait)));
+
+    // Update rating screens
+    updatePages[system.key].forEach((subset,pi)=>{
+      const sec=createUpdateScreen(n++,system,subset,pi+1);
+      dynamic.appendChild(sec);
+      buildRatingRows(sec.querySelector(".trait-list"),subset,update[system.key],updateAnswered[system.key]);
+    });
+
+    // Transition screen between systems (not after last)
+    if(idx<systemOrder.length-1){
+      dynamic.appendChild(createTransitionScreen(n++,systemOrder[idx+1]));
+    }
+  });
+
+  final.dataset.screen=String(n);total=n;built=true;save();
+}
+
+function createFeedbackScreen(num,system,trait){
+  const sec=document.createElement("section");
+  sec.className="screen feedback-screen";sec.dataset.screen=String(num);
+  sec.dataset.system=system.key;sec.dataset.trait=trait.id;
+  const score=feedback[system.key][trait.id];
+  const fill=system.key==="aqua"?"aqua-fill":"terra-fill";
+  const color=system.key==="aqua"?"#23a9cf":"#67ad55";
+  const opts=accOptions.map(o=>'<label class="opt"><input type="radio" name="acc_'+system.key+'_'+trait.id+'" value="'+o.value+'"><span>'+o.label+'</span></label>').join("");
+  sec.innerHTML='<div class="feedback-card">'
+    +makeSVGLogo(color,48,40)
+    +makeSysBadge(system.key,system.label)
+    +'<h2>כך ImageTracker '+system.label+' מעריך כיצד אנשים אחרים תופסים אותך:</h2>'
+    +'<div class="big-word">'+trait.he+'</div>'
+    +'<div class="bar-section"><div class="bar-title">הדירוג הראשוני שלך</div>'
+    +'<div class="bar-track"><div class="bar-fill" style="width:'+initial[trait.id]+'%"></div></div>'
+    +'<div class="bar-value">'+initial[trait.id]+'</div></div>'
+    +'<div class="bar-section"><div class="bar-title">הערכת ImageTracker '+system.label+'</div>'
+    +'<div class="bar-track"><div class="bar-fill '+fill+'" style="width:'+score+'%"></div></div>'
+    +'<div class="bar-value">'+score+'</div></div>'
+    +'<div class="feedback-q">עד כמה הערכה זו תואמת את האופן שבו את/ה רואה את עצמך?</div>'
+    +'<div class="options">'+opts+'</div>'
+    +'<div class="warning">יש לבחור תשובה לפני המעבר.</div>'
+    +'</div>';
+  sec.querySelectorAll("input[type=radio]").forEach(r=>r.addEventListener("change",()=>{
+    accuracy[system.key][trait.id]=r.value;
+    const w=sec.querySelector(".warning");if(w)w.style.display="none";
+    save();setTimeout(()=>{if(current<total)show(current+1)},180);
+  }));
+  return sec;
+}
+
+function createUpdateScreen(num,system,subset,pageNumber){
+  const sec=document.createElement("section");
+  sec.className="screen update-screen";sec.dataset.screen=String(num);
+  sec.dataset.system=system.key;sec.dataset.page=String(pageNumber);
+  const color=system.key==="aqua"?"#23a9cf":"#67ad55";
+  sec.innerHTML=makeSVGLogo(color,32,27)
+    +makeSysBadge(system.key,system.label)
+    +'<h2>כעת, דרג/י שוב כיצד לדעתך את/ה נתפס/ת בעיני אחרים</h2>'
+      +'<div class="rating-instruction" style="text-align:center;font-size:16px;color:var(--muted);margin-bottom:6px;font-weight:500">יש לגלול עד למטה ולדרג את כל 7 התכונות המופיעות בעמוד זה לפני שממשיכים.</div>'
+    +'<div class="scale-labels" style="direction:rtl"><span>0 = כלל לא</span><span>100 = במידה רבה מאוד</span></div>'
+    +'<div class="trait-list"></div>'
+    +'<div class="warning">יש לענות לפני המעבר</div>';
+  return sec;
+}
+
+function createTransitionScreen(num,nextSystem){
+  const sec=document.createElement("section");
+  sec.className="screen center-screen transition-screen";sec.dataset.screen=String(num);
+  const color=nextSystem.key==="aqua"?"#23a9cf":"#67ad55";
+  sec.innerHTML='<div class="transition-card">'
+    +makeSVGLogo(color,64,54)
+    +makeSysBadge(nextSystem.key,nextSystem.label)
+    +'<h2>עוברים ל-'+nextSystem.label+'</h2>'
+    +'<div class="text">כעת נעבור להערכות של <strong>'+nextSystem.label+'</strong>.<br>'
+    +'מערכת זו מנתחת את המידע באופן עצמאי ומציגה סדרת הערכות נוספת.</div>'
+    +'</div>';
+  return sec;
+}
+
+// ── Navigation ──
+function show(n){
+  current=n;
+  screens().forEach(s=>{s.classList.toggle("active",Number(s.dataset.screen)===current);if(Number(s.dataset.screen)===current){s.scrollTop=0;s.querySelectorAll(".error").forEach(function(el){el.classList.remove("error");});}});
+  backBtn.disabled=current===1;backBtn.style.display=current<=6?"inline-block":"none";
+  const s=active(),isFeedback=s&&s.classList.contains("feedback-screen");
+  nextBtn.style.display=isFeedback?"none":"inline-block";
+  nextBtn.textContent=current===total?"סיום":"המשך";
+  const w=active()&&active().querySelector(".warning");if(w)w.style.display="none";
+  // Auto-advance analysis screens
+  if(s&&s.querySelector&&s.querySelector('[id^="aw-"]')){
+    nextBtn.style.display="none";backBtn.disabled=true;
+    const sysKey=s.querySelector('[id^="aw-"]').id.replace("aw-","");
+    startAnalysis(sysKey,function(){if(current<total)show(current+1);});
+  }
+  save();
+}
+
+function currentOk(){
+  if(current===6)return complete(initialPages[0],initialAnswered);
+  if(current===7)return complete(initialPages[1],initialAnswered);
+  const s=active();if(!s)return true;
+  if(s.classList.contains("feedback-screen"))return Boolean(accuracy[s.dataset.system][s.dataset.trait]);
+  if(s.classList.contains("update-screen")){
+    const sys=s.dataset.system,page=Number(s.dataset.page)-1;
+    return complete(updatePages[sys][page],updateAnswered[sys]);
+  }
+  return true;
+}
+
+function markMissing(order,answered){
+  const s=active();if(!s||!order)return;
+  s.querySelectorAll(".trait-row").forEach(function(r){r.classList.remove("error");});
+  order.forEach(t=>{const row=s.querySelector('.trait-row[data-trait="'+t.id+'"]');if(row&&answered[t.id]!==true)row.classList.add("error");});
+}
+
+function showWarn(){
+  const s=active(),w=s&&s.querySelector(".warning");if(w)w.style.display="block";
+  if(current===6)markMissing(initialPages[0],initialAnswered);
+  else if(current===7)markMissing(initialPages[1],initialAnswered);
+  else if(s&&s.classList.contains("update-screen")){
+    const sys=s.dataset.system,page=Number(s.dataset.page)-1;
+    markMissing(updatePages[sys][page],updateAnswered[sys]);
+  }
+}
+
+function completeTask(){
+  IT_END_MS=Date.now();
+  IT_END_ISO=new Date(IT_END_MS).toISOString();
+
+  setED("IT_Completed","1");
+  save();
+
+  // Tell the Qualtrics page that the iframe task is finished.
+  try{
+    if(window.parent && window.parent!==window){
+      window.parent.postMessage({
+        source:"ImageTracker",
+        type:"taskComplete",
+        completed:"1"
+      },"*");
+    }
+  }catch(e){}
+
+  // Backup for cases where the task is pasted directly into Qualtrics rather than loaded by iframe.
+  try{
+    const q=document.getElementById("NextButton");
+    if(q)q.click();
+  }catch(e){}
+}
+
+function handleNext(){
+  if(!currentOk()){showWarn();save();return}
+  if(current===8)buildDynamic();
+  if(current<total)show(current+1);
+  else completeTask();
+}
+nextBtn.addEventListener("click",handleNext);
+backBtn.addEventListener("click",()=>{if(current>1)show(current-1)});
+
+// Mobile viewport fix for iOS and Android
+// Nuclear error clear - runs on load and periodically
+function clearAllErrors(){
+  document.querySelectorAll(".trait-row.error").forEach(function(r){
+    r.classList.remove("error");
+  });
+}
+setTimeout(clearAllErrors,100);
+setTimeout(clearAllErrors,300);
+setTimeout(clearAllErrors,600);
+setTimeout(clearAllErrors,1000);
+
+function fixViewport(){
+  var card=document.querySelector(".card");
+  if(card&&window.innerWidth<=720){
+    card.style.height=(window.innerHeight*0.96)+"px";
+  }
+}
+fixViewport();
+window.addEventListener("resize",fixViewport);
+window.addEventListener("orientationchange",function(){setTimeout(fixViewport,300)});
+buildRatingRows("initial-list-1",initialPages[0],initial,initialAnswered);
+buildRatingRows("initial-list-2",initialPages[1],initial,initialAnswered);
+final.dataset.screen=String(total);backBtn.disabled=true;backBtn.style.display="inline-block";nextBtn.style.display="inline-block";
+save();
+})();
+</script>
+</body>
+</html>
